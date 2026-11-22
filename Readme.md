@@ -1,69 +1,46 @@
-# Meet Link Opener
+# meet-link-opener
 
-## Overview
+Chrome extension plus a small FastAPI WebSocket server that opens a meeting link in a new browser tab when someone presses a button.
 
-Meet Link Opener is a project designed to seamlessly open Google Meet or Whereby links using a browser extension and a WebSocket server. The project is implemented using a combination of Python, and JavaScript, and it demonstrates an integration of backend WebSocket services with frontend browser extensions.
+## Features
 
-## Complexities
+- WebSocket relay (`/ws`) that forwards every received message to all other connected clients.
+- Extension popup with an "Open Meet Link" button that sends the message `openMeet`.
+- Background service worker that listens on the same WebSocket and opens the meeting URL in a new tab when it receives `openMeet`.
 
-### WebSocket Communication
-- **Challenge:** Ensuring real-time communication between the browser extension and the WebSocket server.
-- **Solution:** Utilized FastAPI to create a robust WebSocket server that handles multiple client connections and broadcasts messages efficiently.
+## Tech stack
 
-### Cross-Origin Resource Sharing (CORS)
-- **Challenge:** Handling CORS issues to allow the extension to communicate with the WebSocket server without restrictions.
-- **Solution:** Implemented the CORS middleware in FastAPI to allow all origins, methods, and headers, ensuring seamless communication.
+Python, FastAPI, uvicorn, Chrome Extension (Manifest V3), JavaScript WebSocket API.
 
-### Browser Extension Development
-- **Challenge:** Developing a browser extension that interacts with both the background script and the content script effectively.
-- **Solution:** Structured the extension to include a background script for persistent WebSocket connections and content scripts to interact with web pages. The popup interface allows user interaction to trigger WebSocket events.
+## Structure
 
-## Challenges and Solutions
+```
+Server/main.py       FastAPI WebSocket relay
+Extension/           manifest.json, background.js, popup.html/js, content.js, styles.css, icon.png
+```
 
-### Challenge 1: Real-time Message Handling
-- **Problem:** Ensuring the WebSocket server can handle and broadcast messages to all connected clients without significant delays.
-- **Solution:** Implemented an efficient message handling loop in FastAPI that broadcasts received messages to all connected WebSocket clients.
+## Setup and run
 
-### Challenge 2: Ensuring Extension Compatibility
-- **Problem:** Making sure the extension works across different browsers and handles various user interactions.
-- **Solution:** Followed the WebExtensions API standards and tested the extension on multiple browsers to ensure compatibility. Added event listeners for button clicks and keyboard shortcuts for better accessibility.
+Requires Python 3.8+ and a Chromium-based browser.
 
-### Challenge 3: Robust Error Handling
-- **Problem:** Handling disconnections and errors gracefully in the WebSocket server.
-- **Solution:** Added error handling and cleanup mechanisms in the WebSocket server to remove disconnected clients and maintain a stable connection pool.
+```
+pip install fastapi uvicorn
+uvicorn Server.main:app --port 8000
+```
 
-## Getting Started
+1. Edit `MEET_URL` in `Extension/background.js` to your own meeting link.
+2. Open `chrome://extensions`, enable Developer mode, choose "Load unpacked" and select the `Extension` folder.
 
-### Prerequisites
-- Python 3.8+
-- FastAPI
-- Chrome or any Chromium-based browser
-
-### Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/faisal-fida/LinkOpen.git
-   cd LinkOpen
-   ```
-
-2. Install the required Python packages:
-   ```bash
-   pip install fastapi uvicorn
-   ```
-
-3. Run the WebSocket server:
-   ```bash
-   uvicorn Server.main:app --reload
-   ```
-
-4. Load the extension in your browser:
-   - Open the Extensions page (chrome://extensions/).
-   - Enable Developer mode.
-   - Click "Load unpacked" and select the `Extension` directory.
+The server must listen on `localhost:8000` because that address is hard-coded in the extension.
 
 ## Usage
 
-1. Start the WebSocket server by running the command mentioned above.
-2. Open the browser extension popup and click the "Open Meet Link" button to trigger the WebSocket message.
-3. The extension will open a new tab with the specified Meet or Whereby link upon receiving the "openMeet" message.
+Start the server, click the extension icon, press "Open Meet Link". Every extension instance connected to the server (including your own background worker) opens the meeting tab.
+
+## Status and limitations
+
+- Early prototype. The server has no authentication and allows all origins; run it locally only.
+- The popup's `Ctrl+Shift+Y` shortcut is declared in the manifest, but the listener lives in `popup.js`, which only runs while the popup is open, so the shortcut does not work.
+- `content.js` is not registered in the manifest and is unused.
+- The service worker may be suspended by Chrome, which closes its WebSocket and stops it receiving messages. There is no reconnect logic.
+- The server relays to other clients only, so the popup's own socket does not receive the message.
